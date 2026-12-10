@@ -57,6 +57,11 @@
     details.accordion-group[open] { border-color: var(--primary); }
     summary.accordion-summary { padding: 12px 15px; font-weight: bold; background: #f1f4f8; color: var(--primary-dark); cursor: pointer; user-select: none; font-size: 14px; }
     .accordion-content { padding: 10px; background: #fff; border-top: 1px solid #eee; }
+    details.accordion-sub { margin: 0 0 8px 0; background: #fff; }
+    details.accordion-sub > summary.accordion-summary { background: #f7f9fc; font-size: 14px; padding: 10px 12px; color: #34495e; }
+    details.accordion-sub > .accordion-content { padding: 8px 8px 2px 14px; border-left: 3px solid #d6e4f0; }
+    summary.accordion-summary .group-badge { float: right; font-size: 12px; color: #1e8449; font-weight: bold; }
+    details.accordion-group.has-count > summary.accordion-summary { background: #eafaf1; }
 
     .item-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; background: #fafafa; padding: 8px 10px; border-radius: 6px; border: 1px solid #eee; }
     .item-row label { font-weight: bold; flex: 1; font-size: 15px; margin: 0; padding-right: 10px; word-break: break-all; }

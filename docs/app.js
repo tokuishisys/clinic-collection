@@ -239,47 +239,85 @@ function renderClinicSelect(clinics) {
 function renderItemList(keepCounts) {
   const div = document.getElementById("itemList");
   const openStates = {};
-  div.querySelectorAll("details").forEach((d) => (openStates[d.dataset.category] = d.open));
+  div.querySelectorAll("details").forEach((d) => (openStates[d.dataset.path] = d.open));
   div.innerHTML = "";
   if (!itemMasterList || itemMasterList.length === 0) {
     div.innerHTML = '<p style="color:#666; font-size:13px;">集荷物マスタを読み込めていません。電波のある場所で一度開いてください。</p>';
     return;
   }
-  itemMasterList.forEach((group) => {
-    if (!group.category || !group.items) return;
+
+  // 品目の形をそろえる（旧形式の文字列にも対応）
+  const norm = (it) => (typeof it === "string" ? { name: it, value: it } : it);
+  const countLeaves = (items) => items.reduce((n, it) => {
+    it = norm(it);
+    return n + (it.children ? countLeaves(it.children) : 1);
+  }, 0);
+
+  const makeLeaf = (it) => {
+    const row = document.createElement("div");
+    row.className = "item-row";
+    const label = document.createElement("label");
+    label.textContent = it.name;
+    const input = document.createElement("input");
+    input.type = "number";
+    input.className = "item-count";
+    input.dataset.name = it.value;
+    input.min = "0";
+    input.inputMode = "numeric";
+    input.value = (keepCounts && keepCounts[it.value]) || "0";
+    input.onfocus = () => input.select();
+    input.oninput = () => {
+      row.classList.toggle("has-count", (parseInt(input.value, 10) || 0) > 0);
+      updateGroupBadges();
+    };
+    row.classList.toggle("has-count", (parseInt(input.value, 10) || 0) > 0);
+    row.appendChild(label);
+    row.appendChild(input);
+    return row;
+  };
+
+  const makeGroup = (name, items, path, level) => {
     const details = document.createElement("details");
-    details.className = "accordion-group";
-    details.dataset.category = group.category;
-    details.open = !!openStates[group.category]; // 初期状態はすべて閉じる
+    details.className = "accordion-group" + (level > 0 ? " accordion-sub" : "");
+    details.dataset.path = path;
+    details.open = !!openStates[path]; // 初期状態はすべて閉じる
 
     const summary = document.createElement("summary");
     summary.className = "accordion-summary";
-    summary.textContent = `▼ ${group.category} （品目数: ${group.items.length}）`;
+    const title = document.createElement("span");
+    title.textContent = `${name} （品目数: ${countLeaves(items)}）`;
+    const badge = document.createElement("span");
+    badge.className = "group-badge";
+    summary.appendChild(title);
+    summary.appendChild(badge);
     details.appendChild(summary);
 
     const content = document.createElement("div");
     content.className = "accordion-content";
-    group.items.forEach((itemName) => {
-      const row = document.createElement("div");
-      row.className = "item-row";
-      const label = document.createElement("label");
-      label.textContent = itemName;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.className = "item-count";
-      input.dataset.name = itemName;
-      input.min = "0";
-      input.inputMode = "numeric";
-      input.value = (keepCounts && keepCounts[itemName]) || "0";
-      input.onfocus = () => input.select();
-      input.oninput = () => row.classList.toggle("has-count", (parseInt(input.value, 10) || 0) > 0);
-      row.classList.toggle("has-count", (parseInt(input.value, 10) || 0) > 0);
-      row.appendChild(label);
-      row.appendChild(input);
-      content.appendChild(row);
+    items.forEach((raw) => {
+      const it = norm(raw);
+      if (it.children) content.appendChild(makeGroup(it.name, it.children, path + "／" + it.name, level + 1));
+      else content.appendChild(makeLeaf(it));
     });
     details.appendChild(content);
-    div.appendChild(details);
+    return details;
+  };
+
+  itemMasterList.forEach((group) => {
+    if (!group.category || !group.items) return;
+    div.appendChild(makeGroup(group.category, group.items, group.category, 0));
+  });
+  updateGroupBadges();
+}
+
+/** 見出しに、その中で数量を入力した品目の数を表示（閉じていても分かるように） */
+function updateGroupBadges() {
+  document.querySelectorAll("#itemList details").forEach((d) => {
+    let n = 0;
+    d.querySelectorAll(".item-count").forEach((i) => { if ((parseInt(i.value, 10) || 0) > 0) n++; });
+    const badge = d.querySelector(":scope > summary .group-badge");
+    if (badge) badge.textContent = n > 0 ? `入力 ${n}` : "";
+    d.classList.toggle("has-count", n > 0);
   });
 }
 
