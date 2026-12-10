@@ -5,6 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#2980b9">
   <title>クリニック集荷・センター管理システム</title>
+  <script>
+    // 文字サイズ（端末ごとに保存）を最初に反映して、表示のちらつきを防ぐ
+    try { var z = localStorage.getItem("fontZoom"); if (z) document.documentElement.style.zoom = z; } catch (e) {}
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -41,7 +45,10 @@
     .btn-gps { background: var(--purple); font-size: 13px; padding: 8px 12px; width: auto; margin: 0; }
     .btn-gps:hover { background: var(--purple-dark); }
     .btn-secondary { background: #34495e; }
-    .btn-small { padding: 6px 12px; font-size: 12px; width: auto; margin: 0; }
+    .btn-small { padding: 6px 12px; font-size: 12px; width: auto; margin: 0; white-space: nowrap; }
+    .btn-font { background: #f39c12; }
+    .clinic-sort-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-reset { background: #7f8c8d; }
     .btn-danger { background: var(--danger); }
 
     input, select, textarea {
@@ -124,6 +131,7 @@
     }
 
     @media print {
+      html { zoom: 1 !important; }
       body { background-color: #fff; padding: 0; max-width: none; }
       .nav-tabs, .filter-box, .btn, .user-info, .status-bar, .no-print, th:first-child, td:first-child { display: none !important; }
       .card { box-shadow: none; padding: 0; margin: 0; border: none; }
@@ -157,6 +165,7 @@
       <span id="displayStaffName">ログイン中: </span>
       <span style="display:flex; gap:6px;">
         <button class="btn btn-small btn-secondary no-print hidden" id="installBtn" onclick="installApp()">ホーム画面に追加</button>
+        <button class="btn btn-small btn-font no-print" id="fontSizeBtn" onclick="cycleFontSize()">文字 標準</button>
         <button class="btn btn-small btn-danger no-print" onclick="logout()">ログアウト</button>
       </span>
     </div>
@@ -180,7 +189,10 @@
 
       <div class="clinic-header-row">
         <label for="clinicName">クリニック名</label>
-        <button class="btn btn-gps" onclick="selectNearestClinic()">現在地から近い順に並び替え</button>
+        <span class="clinic-sort-btns">
+          <button class="btn btn-gps" onclick="selectNearestClinic()">現在地から近い順に並び替え</button>
+          <button class="btn btn-gps btn-reset hidden" id="resetOrderBtn" onclick="resetClinicOrder()">元の順に戻す</button>
+        </span>
       </div>
       <select id="clinicName"></select>
       <div id="gpsStatus"></div>

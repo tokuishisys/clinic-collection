@@ -5,6 +5,7 @@
 let session = null;        // { token, name }
 let allData = [];
 let clinicList = [];
+let originalClinicList = []; // スプレッドシートの並び（「元の順に戻す」用）
 let itemMasterList = [];
 let deferredInstallPrompt = null;
 let syncing = false;
@@ -54,6 +55,7 @@ function formatLocal(iso) {
 /* ---------------- 起動処理 ---------------- */
 
 window.addEventListener("load", async () => {
+  applyFontSize(currentFontIndex());
   registerServiceWorker();
   if (navigator.storage && navigator.storage.persist) {
     navigator.storage.persist().catch(() => {}); // 端末の容量不足時にデータが消されにくくする
@@ -215,6 +217,9 @@ function applyMasters(masters) {
   const currentClinic = document.getElementById("clinicName").value;
 
   clinicList = (masters.clinics || []).map((c) => Object.assign({}, c));
+  originalClinicList = clinicList.map((c) => c.name);
+  const resetBtn = document.getElementById("resetOrderBtn");
+  if (resetBtn) resetBtn.classList.add("hidden");
   itemMasterList = masters.items || [];
   renderClinicSelect(clinicList);
   if (currentClinic) document.getElementById("clinicName").value = currentClinic;
@@ -369,7 +374,50 @@ window.selectNearestClinic = async function () {
   clinicList.sort((a, b) => a.distance - b.distance);
   renderClinicSelect(clinicList);
   document.getElementById("clinicName").selectedIndex = 0;
+  document.getElementById("resetOrderBtn").classList.remove("hidden");
   toast(`一番近い「${clinicList[0].name}」を選択しました。`);
+};
+
+/** 近い順に並べ替えたクリニック名を、スプレッドシートの並びに戻す（選択中のクリニックはそのまま） */
+window.resetClinicOrder = function () {
+  const select = document.getElementById("clinicName");
+  const current = select.value;
+  const pos = {};
+  originalClinicList.forEach((name, i) => (pos[name] = i));
+  clinicList.forEach((c) => delete c.distance);
+  clinicList.sort((a, b) => (pos[a.name] ?? 1e9) - (pos[b.name] ?? 1e9));
+  renderClinicSelect(clinicList);
+  if (current) select.value = current;
+  document.getElementById("resetOrderBtn").classList.add("hidden");
+  toast("元の並び順に戻しました。");
+};
+
+/* ---------------- 文字サイズ ---------------- */
+
+const FONT_SIZES = [
+  { label: "標準", zoom: "1" },
+  { label: "大", zoom: "1.2" },
+  { label: "特大", zoom: "1.4" }
+];
+
+function currentFontIndex() {
+  let z = "1";
+  try { z = localStorage.getItem("fontZoom") || "1"; } catch (e) {}
+  const i = FONT_SIZES.findIndex((f) => f.zoom === z);
+  return i < 0 ? 0 : i;
+}
+
+function applyFontSize(i) {
+  const f = FONT_SIZES[i];
+  document.documentElement.style.zoom = f.zoom;
+  try { localStorage.setItem("fontZoom", f.zoom); } catch (e) {}
+  const btn = document.getElementById("fontSizeBtn");
+  if (btn) btn.textContent = "文字 " + f.label;
+}
+
+/** 押すたびに 標準 → 大 → 特大 → 標準 と切り替え */
+window.cycleFontSize = function () {
+  applyFontSize((currentFontIndex() + 1) % FONT_SIZES.length);
 };
 
 /* ---------------- 集荷登録（端末保存 → 送信） ---------------- */
