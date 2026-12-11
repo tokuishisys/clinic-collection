@@ -469,6 +469,16 @@ window.submitClinicCollection = async function () {
       alert("1つ以上の数量を入力してください。\n集荷物がなかった場合は「集荷物なし」、閉まっていた場合は「お休み」を選んでください。");
       return;
     }
+    // 登録前に、入力した物品と数量を確認してもらう
+    const total = items.reduce((n, i) => n + i.count, 0);
+    const lines = items.map((i) => `・${i.itemName}　× ${i.count}`).join("\n");
+    const memo = document.getElementById("remarks").value.trim();
+    const msg = `次の内容で登録しますか？\n\n` +
+      `クリニック：${clinicName}\n\n` +
+      `${lines}\n\n` +
+      `（${items.length}品目・合計 ${total}）` +
+      (memo ? `\n\n備考：${memo}` : "");
+    if (!confirm(msg)) return;
   } else {
     let entered = 0;
     document.querySelectorAll(".item-count").forEach((i) => { if ((parseInt(i.value, 10) || 0) > 0) entered++; });
