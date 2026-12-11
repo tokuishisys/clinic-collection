@@ -49,6 +49,16 @@
     .btn-font { background: #f39c12; }
     .clinic-sort-btns { display: flex; gap: 6px; flex-wrap: wrap; }
     .btn-reset { background: #7f8c8d; }
+    .visit-result { display: flex; gap: 6px; margin: 0 0 12px; }
+    .vr-opt { flex: 1; margin: 0; cursor: pointer; }
+    .vr-opt input { position: absolute; opacity: 0; pointer-events: none; }
+    .vr-opt span { display: block; text-align: center; padding: 10px 4px; border: 2px solid #d0d7de; border-radius: 8px; background: #fff; font-weight: bold; font-size: 14px; line-height: 1.3; }
+    .vr-opt small { display: block; font-size: 11px; font-weight: normal; color: var(--text-sub); }
+    .vr-ok input:checked + span { border-color: var(--primary); background: #eaf4fb; color: var(--primary-dark); }
+    .vr-none input:checked + span { border-color: #e67e22; background: #fdf2e9; color: #a04000; }
+    .vr-closed input:checked + span { border-color: #7f8c8d; background: #eef0f1; color: #34495e; }
+    .no-pickup-note { padding: 12px; margin-bottom: 10px; border-radius: 6px; background: #fdf2e9; border: 1px solid #f5cba7; font-size: 14px; font-weight: bold; color: #a04000; }
+    tr.row-nopickup td { color: #7f8c8d; background: #f7f7f7; }
     .btn-danger { background: var(--danger); }
 
     input, select, textarea {
@@ -79,6 +89,8 @@
     table { width: 100%; border-collapse: collapse; white-space: nowrap; }
     th, td { border-bottom: 1px solid #ddd; border-right: 1px solid #eee; padding: 10px 8px; text-align: left; font-size: 13px; }
     th { background-color: #f2f2f2; text-align: center; position: sticky; top: 0; z-index: 10; }
+    /* 画面でも備考は折り返して表示（長い備考で表が横に伸びすぎないように） */
+    td.col-remarks { white-space: pre-wrap; min-width: 220px; max-width: 360px; }
     td:last-child, th:last-child { border-right: none; }
 
     .nav-tabs { display: flex; gap: 8px; margin-bottom: 15px; }
@@ -139,6 +151,23 @@
       .table-container { overflow: visible; border: none; }
       table { white-space: normal; }
       th, td { border: 1px solid #000; font-size: 10px; padding: 4px; }
+      /* 備考を広く取るため、用紙を横向きにして列幅を固定する */
+      @page { size: A4 landscape; margin: 8mm; }
+      #dataTable { table-layout: fixed; width: 100%; }
+      #dataTable th, #dataTable td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+      #dataTable th:nth-child(2)  { width: 8%; }   /* ID */
+      #dataTable th:nth-child(3)  { width: 8%; }   /* 日時 */
+      #dataTable th:nth-child(4)  { width: 10%; }  /* クリニック名 */
+      #dataTable th:nth-child(5)  { width: 9%; }   /* 品目 */
+      #dataTable th:nth-child(6)  { width: 4%; }   /* 数量 */
+      #dataTable th:nth-child(7)  { width: 6%; }   /* ステータス */
+      #dataTable th:nth-child(8)  { width: 6%; }   /* GPS */
+      #dataTable th:nth-child(9)  { width: 8%; }   /* センター受付日時 */
+      #dataTable th:nth-child(10) { width: 29%; }  /* 備考 */
+      #dataTable th:nth-child(11) { width: 6%; }   /* 受取確認者 */
+      #dataTable th:nth-child(12) { width: 6%; }   /* 受付確認者 */
+      #dataTable td.col-remarks { font-size: 11px; white-space: pre-wrap; }
+      #dataTable td:nth-child(8) { font-size: 8px; }
     }
   </style>
 </head>
@@ -197,8 +226,17 @@
       <select id="clinicName"></select>
       <div id="gpsStatus"></div>
 
-      <h4 style="font-size: 1rem; margin: 15px 0 10px;">受け取り物数量入力（カテゴリ別）</h4>
-      <div id="itemList"></div>
+      <div class="visit-result" role="radiogroup" aria-label="集荷結果">
+        <label class="vr-opt vr-ok"><input type="radio" name="visitResult" value="" checked onchange="onVisitResultChange()"><span>集荷あり</span></label>
+        <label class="vr-opt vr-none"><input type="radio" name="visitResult" value="集荷物なし" onchange="onVisitResultChange()"><span>集荷物なし</span></label>
+        <label class="vr-opt vr-closed"><input type="radio" name="visitResult" value="お休み" onchange="onVisitResultChange()"><span>お休み<small>（開いていなかった）</small></span></label>
+      </div>
+
+      <div id="itemSection">
+        <h4 style="font-size: 1rem; margin: 15px 0 10px;">受け取り物数量入力（カテゴリ別）</h4>
+        <div id="itemList"></div>
+      </div>
+      <div id="noPickupNote" class="no-pickup-note hidden"></div>
 
       <label for="remarks" style="font-weight: bold; font-size: 14px; display: block; margin-top: 10px;">備考</label>
       <textarea id="remarks" placeholder="特記事項があれば入力してください"></textarea>
@@ -222,6 +260,8 @@
             <option value="">すべて</option>
             <option value="集荷待ち">集荷待ち</option>
             <option value="センター受付済">センター受付済</option>
+            <option value="集荷物なし">集荷物なし</option>
+            <option value="お休み">お休み</option>
           </select>
         </div>
         <div class="filter-group">

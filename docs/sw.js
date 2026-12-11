@@ -3,7 +3,7 @@
  *  - アプリ本体をキャッシュしてオフラインでも起動できるようにする
  *  - Background Sync で電波が戻ったら未送信データを自動送信（アプリを閉じていても動作）
  */
-const CACHE_VERSION = "v3"; // ファイルを更新したら番号を上げる
+const CACHE_VERSION = "v5"; // ファイルを更新したら番号を上げる
 const CACHE_NAME = "clinic-pwa-" + CACHE_VERSION;
 const ASSETS = [
   "./",

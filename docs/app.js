@@ -420,6 +420,34 @@ window.cycleFontSize = function () {
   applyFontSize((currentFontIndex() + 1) % FONT_SIZES.length);
 };
 
+/* ---------------- 集荷結果（集荷あり／集荷物なし／お休み） ---------------- */
+
+const NO_PICKUP_STATUSES = ["集荷物なし", "お休み"]; // センター受付の対象外
+
+function getVisitResult() {
+  const r = document.querySelector('input[name="visitResult"]:checked');
+  return r ? r.value : "";
+}
+
+function setVisitResult(v) {
+  const r = document.querySelector(`input[name="visitResult"][value="${v}"]`);
+  if (r) r.checked = true;
+  onVisitResultChange();
+}
+
+/** 「集荷物なし」「お休み」のときは数量入力を隠し、ボタンの文言を変える */
+window.onVisitResultChange = function () {
+  const v = getVisitResult();
+  document.getElementById("itemSection").classList.toggle("hidden", !!v);
+  const note = document.getElementById("noPickupNote");
+  note.classList.toggle("hidden", !v);
+  note.textContent = v === "お休み"
+    ? "集荷に伺いましたが、開いていなかったことを記録します。理由などは備考に入力できます。"
+    : v ? "集荷に伺いましたが、集荷物がなかったことを記録します。" : "";
+  const btn = document.getElementById("submitBtn");
+  if (!btn.disabled) btn.textContent = v ? `「${v}」で記録する` : "集荷データを登録する";
+};
+
 /* ---------------- 集荷登録（端末保存 → 送信） ---------------- */
 
 window.submitClinicCollection = async function () {
@@ -430,14 +458,22 @@ window.submitClinicCollection = async function () {
     return;
   }
 
+  const visitResult = getVisitResult(); // ""=集荷あり / "集荷物なし" / "お休み"
   const items = [];
-  document.querySelectorAll(".item-count").forEach((input) => {
-    const count = parseInt(input.value, 10) || 0;
-    if (count > 0) items.push({ itemName: input.dataset.name, count });
-  });
-  if (items.length === 0) {
-    alert("1つ以上の数量を入力してください。");
-    return;
+  if (!visitResult) {
+    document.querySelectorAll(".item-count").forEach((input) => {
+      const count = parseInt(input.value, 10) || 0;
+      if (count > 0) items.push({ itemName: input.dataset.name, count });
+    });
+    if (items.length === 0) {
+      alert("1つ以上の数量を入力してください。\n集荷物がなかった場合は「集荷物なし」、閉まっていた場合は「お休み」を選んでください。");
+      return;
+    }
+  } else {
+    let entered = 0;
+    document.querySelectorAll(".item-count").forEach((i) => { if ((parseInt(i.value, 10) || 0) > 0) entered++; });
+    const extra = entered > 0 ? "\n（入力済みの数量は登録されません）" : "";
+    if (!confirm(`「${clinicName}」を「${visitResult}」として記録しますか？${extra}`)) return;
   }
 
   const btn = document.getElementById("submitBtn");
@@ -461,6 +497,7 @@ window.submitClinicCollection = async function () {
       clinicName,
       gps: gps.text,
       items,
+      visitResult,
       remarks: document.getElementById("remarks").value
     }
   };
@@ -471,7 +508,7 @@ window.submitClinicCollection = async function () {
   } catch (e) {
     alert("端末への保存に失敗しました: " + e.message);
     btn.disabled = false;
-    btn.textContent = "集荷データを登録する";
+    onVisitResultChange();
     return;
   }
 
@@ -482,7 +519,7 @@ window.submitClinicCollection = async function () {
   });
   document.getElementById("remarks").value = "";
   btn.disabled = false;
-  btn.textContent = "集荷データを登録する";
+  setVisitResult(""); // ボタンの文言も元に戻る
 
   // ② 電波が戻ったら自動送信されるよう Background Sync を登録
   await registerBackgroundSync();
@@ -491,7 +528,7 @@ window.submitClinicCollection = async function () {
   const r = await trySync("submit");
   const stillQueued = (await AppDB.queueAll()).some((q) => q.requestId === requestId);
   if (!stillQueued) {
-    toast(`${items.length}件の集荷データを登録しました。`, "ok");
+    toast(visitResult ? `「${clinicName}」を「${visitResult}」として記録しました。` : `${items.length}件の集荷データを登録しました。`, "ok");
   } else if (r && r.auth) {
     toast("保存しました。ログインの期限切れのため送信できません。再ログインしてください。", "err");
   } else {
@@ -569,7 +606,9 @@ async function renderQueue() {
   }
   list.innerHTML = items.map((q) => {
     const p = q.payload;
-    const lines = p.items.map((i) => `${escapeHtml(i.itemName)} × ${escapeHtml(i.count)}`).join("、");
+    const lines = p.visitResult
+      ? `【${escapeHtml(p.visitResult)}】`
+      : p.items.map((i) => `${escapeHtml(i.itemName)} × ${escapeHtml(i.count)}`).join("、");
     const err = q.status === "auth"
       ? "ログインの期限切れです。再ログインすると送信されます。"
       : q.lastError ? `前回の送信: ${q.lastError}` : "";
@@ -664,9 +703,11 @@ function renderTable(data) {
     return;
   }
   const e = escapeHtml;
-  tbody.innerHTML = data.map((row) => `
-    <tr>
-      <td class="no-print" style="text-align:center;"><input type="checkbox" class="row-checkbox" value="${e(row["ID"])}"></td>
+  tbody.innerHTML = data.map((row) => {
+    const noPickup = NO_PICKUP_STATUSES.includes(row["ステータス"]);
+    return `
+    <tr class="${noPickup ? "row-nopickup" : ""}">
+      <td class="no-print" style="text-align:center;">${noPickup ? "－" : `<input type="checkbox" class="row-checkbox" value="${e(row["ID"])}">`}</td>
       <td>${e(row["ID"])}</td>
       <td>${e(row["日時"])}</td>
       <td>${e(row["クリニック名"])}</td>
@@ -675,10 +716,11 @@ function renderTable(data) {
       <td style="text-align:center;">${e(row["ステータス"])}</td>
       <td>${e(row["GPS"])}</td>
       <td>${e(row["センター受付日時"])}</td>
-      <td>${e(row["備考"])}</td>
+      <td class="col-remarks">${e(row["備考"])}</td>
       <td>${e(row["受取確認者"])}</td>
       <td>${e(row["受付確認者"])}</td>
-    </tr>`).join("");
+    </tr>`;
+  }).join("");
 }
 
 window.toggleSelectAll = function (master) {
